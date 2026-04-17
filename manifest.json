@@ -1,0 +1,22 @@
+{
+  "name": "VOLTAIR - P2P EV Charging",
+  "short_name": "Voltair",
+  "description": "Policy-Driven P2P EV Charger Sharing Platform",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0F1A12",
+  "theme_color": "#00E676",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>",
+      "sizes": "512x512",
+      "type": "image/svg+xml"
+    }
+  ]
+}

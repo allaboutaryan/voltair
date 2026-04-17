@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>VOLTAIR - P2P EV Charging Platform</title>
+
+  <!-- PWA Manifest & App Icons -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#00E676">
+  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3586/3586940.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description"
+    content="India's first policy-driven peer-to-peer EV charger sharing platform. Hotspot detection, dynamic pricing, smart recommendations.">
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css">
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,400&display=swap"
+    rel="stylesheet">
+  <!-- App CSS -->
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon"
+    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+
+  <!-- Razorpay SDK checkout script -->
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+
+  <style>
+    /* Leaflet tooltip dark */
+    .leaflet-tooltip-dark {
+      background: #0F1A12;
+      border: 1px solid rgba(0, 230, 118, 0.2);
+      color: #E8F5E9;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    @media(max-width:900px) {
+      .app-shell {
+        grid-template-columns: 1fr
+      }
+
+      #main-map {
+        height: 50vh;
+        min-height: 300px
+      }
+
+      .form-row {
+        grid-template-columns: 1fr
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ════════════════════════════════════════════════════
+     APP SHELL
+════════════════════════════════════════════════════ -->
+  <div class="app-shell">
+
+    <!-- ── TOPBAR ─────────────────────────────────── -->
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:1rem">
+        <button class="hamburger" onclick="document.querySelector('.sidebar').classList.toggle('mobile-open')">
+          <span></span><span></span><span></span>
+        </button>
+        <div class="logo">⚡ VOLT<span>AIR</span></div>
+        <div
+          style="font-size:0.72rem;color:var(--text-dim);padding:2px 8px;background:var(--bg3);border-radius:100px;border:1px solid var(--border)">
+          BETA · Delhi NCR</div>
+      </div>
+      <div class="topbar-right">
+        <!-- Notifications bell -->
+        <div id="navNotifBtn" style="display:none; position:relative; cursor:pointer; margin-right:12px;"
+          onclick="openModal('notifModal'); document.getElementById('notifBadge').style.display='none';">
+          <span style="font-size:1.3rem">🔔</span>
+          <span id="notifBadge"
+            style="position:absolute; top:-3px; right:-5px; background:var(--red); color:white; font-size:0.6rem; font-weight:bold; border-radius:10px; padding:2px 5px; display:none">0</span>
+        </div>
+        <!-- Logged in user chip -->
+        <div id="navUser" style="display:none">
+          <div class="user-chip" onclick="openProfileUI()">
+            <div class="avatar" id="navAvatar">U</div>
+            <div>
+              <div id="navUserName" style="font-size:0.82rem;font-weight:500">User</div>
+              <div id="navUserRole" style="font-size:0.68rem;color:var(--text-dim);text-transform:capitalize">user</div>
+            </div>
+          </div>
+        </div>
+        <!-- Auth button -->
+        <button class="btn btn-primary btn-sm" id="navAuthBtn" onclick="openModal('loginModal')">Login / Sign
+          Up</button>
+        <button class="btn btn-ghost btn-sm" id="navLogout" style="display:none" onclick="doLogoutUI()">Logout</button>
+      </div>
+    </header>
+
+    <!-- ── SIDEBAR ────────────────────────────────── -->
+    <aside class="sidebar">
+      <div class="nav-section">Navigation</div>
+      <div class="nav-item active" data-page="map" onclick="renderPage('map')">
+        <span class="nav-icon">🗺</span> Live Map
+      </div>
+      <div class="nav-item" data-page="discover" onclick="renderPage('discover')">
+        <span class="nav-icon">🔍</span> Find Chargers
+      </div>
+      <div class="nav-item" data-page="hotspots" onclick="renderPage('hotspots')">
+        <span class="nav-icon">🔥</span> Hotspot Analysis
+      </div>
+
+      <div class="nav-section" style="margin-top:0.5rem">Host Tools</div>
+      <div class="nav-item" id="nav-host" data-page="host" onclick="renderPage('host')" style="display:none">
+        <span class="nav-icon">➕</span> List Charger
+      </div>
+      <div class="nav-item" data-page="dashboard" onclick="renderPage('dashboard')">
+        <span class="nav-icon">📊</span> My Dashboard
+      </div>
+
+      <div class="nav-section" style="margin-top:0.5rem">Admin</div>
+      <div class="nav-item" id="nav-admin" data-page="admin" onclick="renderPage('admin')" style="display:none">
+        <span class="nav-icon">⚙</span> Admin Panel
+      </div>
+
+      <!-- Map legend -->
+      <div
+        style="margin:1.5rem 0.75rem 0;padding:0.85rem;background:var(--bg3);border-radius:10px;border:1px solid var(--border)">
+        <div
+          style="font-size:0.7rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:0.6rem;font-weight:600">
+          Map Legend</div>
+        <div class="map-legend" style="flex-direction:column;gap:0.45rem">
+          <div class="legend-item">
+            <div class="legend-dot" style="background:#00E676"></div>VOLTAIR Bookable
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot" style="background:#40C4FF"></div>Public (OSM)
+          </div>
+          <div
+            style="margin-top:4px;font-size:0.65rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.8px;font-weight:600">
+            Hotspot Zones (Demand)</div>
+          <div class="legend-item">
+            <div class="legend-dot" style="background:#FF5252;border-radius:0"></div>🔴 Critical (>20 ratio)
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot" style="background:#FFB300;border-radius:0"></div>🟠 High (>12 ratio)
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot" style="background:#40C4FF;border-radius:0"></div>🔵 Moderate (>7 ratio)
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot" style="background:#00E676;border-radius:0"></div>🟢 Balanced (≤7 ratio)
+          </div>
+        </div>
+      </div>
+
+      <!-- India stats banner -->
+      <div
+        style="margin:0.75rem 0.75rem 0;padding:0.85rem;background:rgba(255,82,82,0.06);border:1px solid rgba(255,82,82,0.15);border-radius:10px">
+        <div
+          style="font-size:0.7rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:0.5rem;font-weight:600">
+          India EV Gap</div>
+        <div style="font-family:'Syne',sans-serif;font-size:1.3rem;font-weight:800;color:var(--red)">1:20</div>
+        <div style="font-size:0.72rem;color:var(--text-muted)">EV:Charger ratio</div>
+        <div style="font-size:0.7rem;color:var(--text-dim);margin-top:2px">IEA target: 1:6</div>
+      </div>
+    </aside>
+
+    <!-- ── MAIN CONTENT ───────────────────────────── -->
+    <main class="main-content">
+
+      <!-- ════ PAGE: MAP ════ -->
+      <div id="page-map" class="page active">
+        <div class="map-controls">
+          <div class="search-bar" style="flex:1;min-width:180px">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="mapSearch" placeholder="Search area or charger… (Enter to fly)"
+              onkeydown="if(event.key==='Enter')applyMapFilter()">
+          </div>
+          <select class="form-select" id="mapTypeFilter" style="width:140px" onchange="applyMapFilter()">
+            <option value="">All Types</option>
+            <option>AC Type 1</option>
+            <option>AC Type 2</option>
+            <option>DC Fast</option>
+          </select>
+          <select class="form-select" id="mapAvailFilter" style="width:130px" onchange="applyMapFilter()">
+            <option value="">All Status</option>
+            <option value="true">Available</option>
+            <option value="false">Fully Booked</option>
+          </select>
+          <button class="btn btn-ghost btn-sm" onclick="clearMapFilter()">✕ Clear</button>
+          <button class="btn btn-primary btn-sm" onclick="listChargerClicked()">+ List Charger</button>
+        </div>
+        <div id="main-map"></div>
+        <p style="font-size:0.73rem;color:var(--text-dim);margin-top:0.5rem">
+          Map data © <a href="https://openstreetmap.org" target="_blank">OpenStreetMap</a> contributors ·
+          Click any 🟢 green pin to book · Hotspot circles show policy-derived demand zones
+        </p>
+      </div>
+
+      <!-- ════ PAGE: DISCOVER ════ -->
+      <div id="page-discover" class="page">
+        <div
+          style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem;flex-wrap:wrap;gap:0.75rem">
+          <div>
+            <h2>Find EV Chargers</h2>
+            <p style="color:var(--text-muted);font-size:0.84rem;margin-top:2px">
+              Smart recommendations · <span id="chargerCount">—</span> chargers found
+            </p>
+          </div>
+          <div style="display:flex;gap:0.6rem;flex-wrap:wrap">
+            <select class="form-select" id="discoverType" style="width:130px" onchange="applyDiscoverFilter()">
+              <option value="">All Types</option>
+              <option>AC Type 1</option>
+              <option>AC Type 2</option>
+              <option>DC Fast</option>
+            </select>
+            <select class="form-select" id="discoverAvail" style="width:130px" onchange="applyDiscoverFilter()">
+              <option value="">All Status</option>
+              <option value="true">Available</option>
+              <option value="false">Full</option>
+            </select>
+          </div>
+        </div>
+        <div class="search-bar" style="margin-bottom:1.25rem">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="discoverSearch" placeholder="Search by location or charger name…"
+            oninput="applyDiscoverFilter()">
+        </div>
+        <div class="charger-grid" id="chargerGrid">
+          <div class="empty" style="grid-column:1/-1">
+            <div class="spin">⟳</div>
+            <p>Loading chargers…</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ════ PAGE: HOTSPOTS ════ -->
+      <div id="page-hotspots" class="page">
+        <h2 style="margin-bottom:0.4rem">🔥 Policy Hotspot Analysis</h2>
+        <p style="color:var(--text-muted);font-size:0.84rem;margin-bottom:1.5rem">
+          EV density vs charger availability · NITI Aayog / EESL / IEA data · Delhi NCR zones
+        </p>
+        <div id="hotspotContent">
+          <div class="empty">
+            <div class="spin">⟳</div>
+            <p>Loading hotspot data…</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ════ PAGE: HOST — List Charger ════ -->
+      <div id="page-host" class="page">
+        <h2 style="margin-bottom:0.4rem">⚡ List Your Charger</h2>
+        <p style="color:var(--text-muted);font-size:0.84rem;margin-bottom:1.5rem">
+          Turn idle capacity into income. Policy-derived pricing suggestion included.
+        </p>
+        <div style="max-width:640px">
+          <form id="listForm" onsubmit="submitChargerListing(event)">
+            <div class="card" style="margin-bottom:1rem">
+              <h3 style="margin-bottom:1rem">Basic Information</h3>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">Charger Name *</label>
+                  <input type="text" class="form-input" id="hName" placeholder="e.g. Sector 62 Home Charger" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Charger Type *</label>
+                  <select class="form-select" id="hType" required>
+                    <option value="">Select type</option>
+                    <option>AC Type 1</option>
+                    <option>AC Type 2</option>
+                    <option>DC Fast</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" style="display:flex; justify-content:space-between; align-items:center;">
+                    <span>Location / Address *</span>
+                    <a href="#" onclick="useMyLiveLocation(event)"
+                      style="font-size:0.8rem; color:var(--cyan); text-decoration:none;">📍 Use My Live GPS</a>
+                  </label>
+                  <input type="text" class="form-input" id="hLocation" placeholder="e.g. Sector 62, Noida" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Zone (for pricing) *</label>
+                  <select class="form-select" id="hZone" required>
+                    <option value="">Select zone</option>
+                    <!-- Filled by JS -->
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Your Price (₹/hr) — leave blank for policy recommendation</label>
+                <input type="number" class="form-input" id="hRate" min="1" placeholder="Auto-suggested below">
+              </div>
+              <!-- Dynamic price suggestion box -->
+              <div class="price-suggestion" id="priceSuggestion" style="display:none"></div>
+              <!-- Earnings estimator -->
+              <div class="earnings-card" id="earningsSuggestion" style="display:none;margin-top:0.75rem"></div>
+            </div>
+
+            <div class="card" style="margin-bottom:1rem">
+              <h3 style="margin-bottom:0.75rem">Description</h3>
+              <div class="form-group">
+                <textarea class="form-textarea" id="hDesc"
+                  placeholder="Describe your charger: access instructions, parking availability, amenities…"></textarea>
+              </div>
+            </div>
+
+            <div class="card" style="margin-bottom:1rem">
+              <h3 style="margin-bottom:0.75rem">Available Time Slots *</h3>
+              <div class="slots-wrap" id="slotPicker"></div>
+            </div>
+
+            <div class="card" style="margin-bottom:1.5rem">
+              <h3 style="margin-bottom:0.75rem">Amenities</h3>
+              <div class="slots-wrap" id="amenPicker"></div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg" style="width:100%">⚡ List My Charger on Map</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- ════ PAGE: DASHBOARD ════ -->
+      <div id="page-dashboard" class="page">
+        <div
+          style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem;flex-wrap:wrap;gap:0.75rem">
+          <h2>My Dashboard</h2>
+          <div class="tabs">
+            <button class="tab-btn active" data-dashtab="overview" onclick="switchDashTab('overview')">Overview</button>
+            <button class="tab-btn" data-dashtab="bookings" onclick="switchDashTab('bookings')">Bookings</button>
+            <button class="tab-btn" data-dashtab="chargers" onclick="switchDashTab('chargers')">My Chargers</button>
+          </div>
+        </div>
+        <div id="dashContent">
+          <div class="empty">
+            <div class="spin">⟳</div>
+            <p>Loading…</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ════ PAGE: ADMIN ════ -->
+      <div id="page-admin" class="page">
+        <h2 style="margin-bottom:1.5rem">⚙ Admin Panel</h2>
+        <div id="adminContent">
+          <div class="empty">
+            <div class="spin">⟳</div>
+            <p>Loading…</p>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div><!-- end .app-shell -->
+
+  <!-- ════════════════════════════════════════════════════
+     MODALS
+════════════════════════════════════════════════════ -->
+
+  <!-- LOGIN / REGISTER MODAL -->
+  <div class="modal-overlay" id="loginModal" onclick="if(event.target===this)closeModal('loginModal')">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">⚡ Welcome to VOLTAIR</div>
+        <button class="modal-close" onclick="closeModal('loginModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="auth-tabs">
+          <div class="auth-tab active" id="loginTab" onclick="switchAuthTab('login')">Login</div>
+          <div class="auth-tab" id="registerTab" onclick="switchAuthTab('register')">Sign Up</div>
+        </div>
+
+        <!-- Login -->
+        <div id="loginForm">
+          <div id="loginError"
+            style="display:none;color:var(--red);font-size:0.82rem;margin-bottom:0.75rem;padding:8px 12px;background:rgba(255,82,82,0.08);border-radius:6px;border:1px solid rgba(255,82,82,0.2)">
+          </div>
+          <div class="form-group" id="emailGroup">
+            <label class="form-label">Email Address</label>
+            <input type="email" class="form-input" id="loginEmail" placeholder="you@email.com"
+              onkeydown="if(event.key==='Enter')sendOTPUI()">
+          </div>
+          <div class="form-group" id="otpGroup" style="display:none">
+            <label class="form-label">Enter 4-Digit OTP</label>
+            <input type="number" class="form-input" id="loginOTP" placeholder="e.g. 1234"
+              onkeydown="if(event.key==='Enter')verifyOTPUI()">
+          </div>
+          <div style="font-size:0.77rem;color:var(--text-dim);margin-bottom:1rem;line-height:1.6" id="loginHint">
+            <strong>Demo Accounts:</strong><br>
+            <span style="color:var(--text-muted)">aryan@voltair.in</span> (Host) ·
+            <span style="color:var(--text-muted)">rahul@voltair.in</span> (User)
+          </div>
+          <button class="btn btn-primary" id="loginBtn" style="width:100%" onclick="sendOTPUI()">Send OTP →</button>
+
+          <div style="display:flex;align-items:center;margin:1.25rem 0;color:var(--text-dim);font-size:0.8rem">
+            <div style="flex:1;height:1px;background:var(--border)"></div>
+            <div style="padding:0 0.8rem">or</div>
+            <div style="flex:1;height:1px;background:var(--border)"></div>
+          </div>
+
+          <button class="btn btn-outline"
+            style="width:100%; display:flex; justify-content:center; align-items:center; gap:8px;"
+            onclick="doGoogleLoginUI()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path
+                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                fill="#4285F4" />
+              <path
+                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                fill="#34A853" />
+              <path
+                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+                fill="#FBBC05" />
+              <path
+                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                fill="#EA4335" />
+            </svg>
+            Sign In with Google
+          </button>
+        </div>
+
+        <!-- Register -->
+        <div id="registerForm" style="display:none">
+          <div id="regError"
+            style="display:none;color:var(--red);font-size:0.82rem;margin-bottom:0.75rem;padding:8px 12px;background:rgba(255,82,82,0.08);border-radius:6px">
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Full Name *</label>
+              <input type="text" class="form-input" id="regName" placeholder="Your name">
+            </div>
+            <div class="form-group">
+              <label class="form-label">I want to…</label>
+              <select class="form-select" id="regRole">
+                <option value="user">Find & book chargers</option>
+                <option value="host">Share my charger</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email *</label>
+            <input type="email" class="form-input" id="regEmail" placeholder="you@email.com">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Password (min 6 chars) *</label>
+            <input type="password" class="form-input" id="regPassword" placeholder="••••••••">
+          </div>
+          <button class="btn btn-primary" style="width:100%" onclick="doRegisterUI()">Create Account →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHARGER DETAIL MODAL -->
+  <div class="modal-overlay" id="chargerModal" onclick="if(event.target===this)closeModal('chargerModal')">
+    <div class="modal" style="max-width:600px">
+      <div class="modal-header">
+        <div class="modal-title" id="chargerModalTitle">Charger Details</div>
+        <button class="modal-close" onclick="closeModal('chargerModal')">✕</button>
+      </div>
+      <div class="modal-body" id="chargerModalBody"></div>
+    </div>
+  </div>
+
+  <!-- BOOKING MODAL -->
+  <div class="modal-overlay" id="bookingModal" onclick="if(event.target===this)closeModal('bookingModal')">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="bookingModalTitle">Confirm Booking</div>
+        <button class="modal-close" onclick="closeModal('bookingModal')">✕</button>
+      </div>
+      <div class="modal-body" id="bookingModalBody"></div>
+    </div>
+  </div>
+
+  <!-- SUCCESS MODAL -->
+  <div class="modal-overlay" id="successModal" onclick="if(event.target===this)closeModal('successModal')">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="successModalTitle">🎉 Success</div>
+        <button class="modal-close" onclick="closeModal('successModal')">✕</button>
+      </div>
+      <div class="modal-body" id="successModalBody"></div>
+    </div>
+  </div>
+
+  <!-- NOTIFICATION MODAL -->
+  <div class="modal-overlay" id="notifModal" onclick="if(event.target===this)closeModal('notifModal')">
+    <div class="modal" style="max-width:400px; position:absolute; top:4rem; right:1rem; margin:0;">
+      <div class="modal-header">
+        <div class="modal-title">Push Notifications</div>
+        <button class="modal-close" onclick="closeModal('notifModal')">✕</button>
+      </div>
+      <div class="modal-body" id="notifModalBody" style="max-height:400px; overflow-y:auto;">
+        <div class="empty">
+          <p>No new notifications</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ONBOARDING MODAL -->
+  <div class="modal-overlay" id="onboardModal">
+    <div class="modal" style="max-width:450px;">
+      <div class="modal-header">
+        <div class="modal-title">Setup Your Profile</div>
+      </div>
+      <div class="modal-body">
+        <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:1rem">Welcome! Please confirm your profile
+          details before proceeding to Voltair.</p>
+        <div class="form-group">
+          <label class="form-label">Full Name</label>
+          <input type="text" class="form-input" id="obName" placeholder="Your Display Name">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Account Type</label>
+          <select class="form-select" id="obRole">
+            <option value="user">User (I want to book chargers)</option>
+            <option value="host">Host (I want to list my charger)</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" style="width:100%; margin-top:0.5rem" onclick="submitOnboardUI()">Complete Setup
+          →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROFILE MODAL -->
+  <div class="modal-overlay" id="profileModal" onclick="if(event.target===this)closeModal('profileModal')">
+    <div class="modal" style="max-width:350px; position:absolute; top:4rem; right:4.5rem; margin:0;">
+      <div class="modal-header">
+        <div class="modal-title">Account Details</div>
+        <button class="modal-close" onclick="closeModal('profileModal')">✕</button>
+      </div>
+      <div class="modal-body" id="profileModalBody" style="padding-top:1rem;">
+        <!-- Filled by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST AREA -->
+  <div class="toast-area" id="toastArea"></div>
+
+  <!-- ════════════════════════════════════════════════════
+     SCRIPTS
+════════════════════════════════════════════════════ -->
+
+  <!-- Leaflet -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+  <!-- Chart.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+
+  <script>
+    // ── UI HELPERS (non-module) ────────────────────────────────────────────────
+    function switchAuthTab(tab) {
+      document.getElementById('loginTab').classList.toggle('active', tab === 'login');
+      document.getElementById('registerTab').classList.toggle('active', tab === 'register');
+      document.getElementById('loginForm').style.display = tab === 'login' ? '' : 'none';
+      document.getElementById('registerForm').style.display = tab === 'register' ? '' : 'none';
+      document.getElementById('loginError').style.display = 'none';
+      document.getElementById('regError').style.display = 'none';
+    }
+
+    // ── SLOT + AMENITY PICKERS (host form) ────────────────────────────────────
+    const ALL_SLOTS = ['06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00', '22:00', '23:00'];
+    const ALL_AMENS = ['Covered Parking', 'CCTV', 'Water Available', '24/7 Access', 'Security Guard', 'Metro Nearby', 'Ground Floor', 'WiFi', 'Washroom', 'EV Friendly', 'Fast Charging'];
+
+    function buildPickers() {
+      const sp = document.getElementById('slotPicker');
+      const ap = document.getElementById('amenPicker');
+      if (sp) sp.innerHTML = ALL_SLOTS.map(s =>
+        `<div class="slot" onclick="this.classList.toggle('selected')" data-val="${s}">${s}</div>`).join('');
+      if (ap) ap.innerHTML = ALL_AMENS.map(a =>
+        `<div class="slot" onclick="this.classList.toggle('selected')" data-val="${a}">${a}</div>`).join('');
+    }
+
+    function buildZoneSelector() {
+      const el = document.getElementById('hZone');
+      if (!el || !window.POLICY_ZONES) return;
+      el.innerHTML = '<option value="">Select zone</option>' +
+        window.POLICY_ZONES.map(z => `<option value="${z.id}">${z.area}</option>`).join('');
+    }
+
+    // Call on page show
+    const _origRenderPage = window.renderPage;
+    window.renderPage = async function (page) {
+      await _origRenderPage(page);
+      if (page === 'host') {
+        buildPickers();
+        setTimeout(buildZoneSelector, 50);
+      }
+    };
+
+    // Initial build
+    window.addEventListener('load', () => {
+      buildPickers();
+      setTimeout(buildZoneSelector, 500); // after module loads POLICY_ZONES
+    });
+  </script>
+
+  <!-- Main app module -->
+  <script type="module" src="js/main.js"></script>
+
+  <!-- PWA Service Worker Registration -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .then(reg => console.log('PWA Service Worker registered!', reg.scope))
+          .catch(err => console.log('PWA Service Worker failed:', err));
+      });
+    }
+  </script>
+</body>
+
+</html>
