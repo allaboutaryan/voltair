@@ -486,8 +486,12 @@ window.initiateBooking = async () => {
   if (btn) { btn.disabled=true; btn.textContent='Connecting to Bank Gateway...'; }
 
   try {
+    // Dynamic API Base to support VS Code Live Server + Production cleanly
+    const isLocalDev = window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost' || window.location.protocol === 'file:';
+    const API_BASE = (isLocalDev && window.location.port !== '3000') ? 'http://localhost:3000' : '';
+
     // 1. Ask Node Backend for a secure Order ID
-    const res = await fetch('http://localhost:3000/api/create-order', {
+    const res = await fetch(`${API_BASE}/api/create-order`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ amountInRupees: c.ratePerHr })
@@ -497,7 +501,7 @@ window.initiateBooking = async () => {
     const order = await res.json();
 
     // 2. Safely grab public key snippet
-    const propRes = await fetch('http://localhost:3000/api/get-key');
+    const propRes = await fetch(`${API_BASE}/api/get-key`);
     const { key } = await propRes.json();
 
     // 3. Mount Razorpay Modal over UI

@@ -1,10 +1,17 @@
 {
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }],
-  "headers": [{
-    "source": "/(.*)",
-    "headers": [
-      { "key": "X-Content-Type-Options", "value": "nosniff" },
-      { "key": "X-Frame-Options", "value": "SAMEORIGIN" }
-    ]
-  }]
+  "version": 2,
+  "builds": [
+    {
+      "src": "public/**/*",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "server.js",
+      "use": "@vercel/node"
+    }
+  ],
+  "routes": [
+    { "src": "/api/(.*)", "dest": "/server.js", "headers": { "X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN"} },
+    { "src": "/(.*)", "dest": "/public/$1", "headers": { "X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN"} }
+  ]
 }

@@ -172,9 +172,9 @@ export function generateMockBookings(users, chargers, count = 200) {
 // ── MAIN DB OBJECT ─────────────────────────────────────────────────────────
 // Clean production state. No fake chargers, no fake users. Only Demo accounts.
 export const DB = {
-  users:    [...SEED_USERS],
-  chargers: [],
-  bookings: [],
+  users:    [...SEED_USERS, ...generateMockUsers(1000)],
+  chargers: [...SEED_CHARGERS, ...generateMockChargers(POLICY_ZONES, SEED_USERS.filter(u=>u.role==='host'))],
+  bookings: [...SEED_BOOKINGS],
   osmChargers: [],   // filled by map.js at runtime
   osmLoaded: false,
 };

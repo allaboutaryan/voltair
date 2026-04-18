@@ -9,11 +9,11 @@ app.use(cors());
 app.use(express.json());
 
 // Serve the frontend web app directly from Node.js
-app.use(express.static(path.join(__dirname, '')));
+app.use(express.static(path.join(__dirname, 'public')));
 
 // Explicitly send index.html if the browser struggles to find it
 app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
 // Initialize Razorpay with secret keys from .env
@@ -48,5 +48,7 @@ app.get('/api/get-key', (req, res) => {
   res.json({ key: process.env.RAZORPAY_KEY_ID });
 });
 
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log(`🚀 VOLTAIR Backend securely running on port ${PORT}`));
+
+module.exports = app;
