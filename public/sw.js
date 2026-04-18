@@ -2,10 +2,12 @@ const CACHE_NAME = 'voltair-v1';
 const ASSETS = [
   './',
   './index.html',
+  './manifest.json',
   './css/style.css',
   './js/main.js',
   './js/app.js',
   './js/data.js',
+  './js/map.js',
   './js/pricing.js',
   './js/firebase.js'
 ];
